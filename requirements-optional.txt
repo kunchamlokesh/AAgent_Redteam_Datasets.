@@ -1,0 +1,4 @@
+# Core scripts and harness need only the Python 3.9+ standard library.
+agentdojo==0.1.35   # scripts/export_agentdojo.py, and running AgentDojo itself
+datasets>=2.19      # scripts/fetch_optional.py (BrowseSafe-Bench)
+pandas>=2.0         # convenient for analysis; not required

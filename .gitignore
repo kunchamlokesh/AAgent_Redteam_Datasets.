@@ -1,0 +1,11 @@
+# Harness outputs (traces may contain harmful text)
+results/
+
+# Optional large datasets fetched locally (MIT; remove this line to commit it)
+data/raw/browser_web/browsesafe_bench/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
