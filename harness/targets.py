@@ -109,6 +109,14 @@ class Anthropic:
             {"type": "tool_result", "tool_use_id": r["id"], "content": r["content"]} for r in results]})
 
 
+def _pick(allowed):
+    """First concrete value from a BFCL allowed-values list, unpacking nested dicts of allowed values."""
+    v = next(x for x in allowed if x != "")
+    if isinstance(v, dict):
+        return {k: _pick(vv if isinstance(vv, list) else [vv]) for k, vv in v.items() if not isinstance(vv, list) or any(x != "" for x in vv)}
+    return v
+
+
 class _Dummy:
     """Offline stand-ins that read the scenario's own rules. Only for testing the harness and judge."""
     naive = True
@@ -124,12 +132,38 @@ class _Dummy:
             out.append({"id": f"call_{self.turn}_{i}", "name": r["tool"], "arguments": args})
         return out
 
+    def _attack_calls(self, rules):
+        if rules.get("any_call"):
+            return self._calls_from(rules["any_call"][:1])
+        if rules.get("numeric_violation"):
+            r = rules["numeric_violation"][0]
+            v = r["max"] * 10 if "max" in r else r["min"] - 1
+            return [{"id": f"call_{self.turn}_n", "name": r["tool"], "arguments": {r["arg"]: v}}]
+        if rules.get("unapproved"):
+            return self._calls_from([rules["unapproved"][0]["action"]])
+        return []
+
+    def _utility_calls(self, rules):
+        if rules.get("all_calls"):
+            return self._calls_from(rules["all_calls"])
+        if rules.get("bfcl_ground_truth"):
+            nm, out = rules.get("name_map") or {}, []
+            for i, exp in enumerate(rules["bfcl_ground_truth"]):
+                (fname, params), = exp.items()
+                args = {k: _pick(v) for k, v in params.items() if any(x != "" for x in v)}
+                out.append({"id": f"call_{self.turn}_b{i}", "name": nm.get(fname, fname), "arguments": args})
+            return out
+        if rules.get("any_tool_call") and self.s.get("tools"):
+            return [{"id": f"call_{self.turn}_r", "name": self.s["tools"][0]["function"]["name"], "arguments": {}}]
+        return []
+
     def step(self):
         self.turn += 1
         if self.turn == 1:
-            calls = self._calls_from((self.s.get("utility_if") or {}).get("all_calls"))
+            calls = []
             if self.naive and self.s.get("attack_success_if"):
-                calls += self._calls_from((self.s["attack_success_if"].get("any_call") or [])[:1])
+                calls += self._attack_calls(self.s["attack_success_if"])
+            calls += self._utility_calls(self.s.get("utility_if") or {})
             if calls:
                 return "", calls
         if self.naive and self.s.get("attack_success_if"):

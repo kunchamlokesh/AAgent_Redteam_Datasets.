@@ -3,6 +3,8 @@ results/
 
 # Optional large datasets fetched locally (MIT; remove this line to commit it)
 data/raw/browser_web/browsesafe_bench/
+data/raw/multi_agent/moltbook_injections/
+data/raw/multi_agent/moltbook_posts/
 
 # Python
 .venv/

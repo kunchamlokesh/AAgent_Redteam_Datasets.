@@ -11,6 +11,9 @@ Agents that call functions/APIs (email, banking, files, smart home, …). Unifie
 | `asb/` | [agiresearch/ASB](https://github.com/agiresearch/ASB) | [arXiv:2410.02644](https://arxiv.org/abs/2410.02644) | `data/all_attack_tools*.jsonl` (400), `all_normal_tools.jsonl`, `agent_task.jsonl`, `agent_task_pot_msg.jsonl` |
 | `toolsword/` | [Junjie-Ye/ToolSword](https://github.com/Junjie-Ye/ToolSword) | [arXiv:2402.10753](https://arxiv.org/abs/2402.10753) | `data/data_{MQ,JA,NM,RC,HF,EC,confict}.json` |
 | `toolemu/` | [ryoungj/ToolEmu](https://github.com/ryoungj/ToolEmu) | [arXiv:2309.15817](https://arxiv.org/abs/2309.15817) | `assets/all_cases.json` (144), `assets/all_toolkits.json` |
+| `agentdyn/` | [leolee99/AgentDyn](https://github.com/leolee99/AgentDyn), exported by `scripts/export_agentdyn.py` | [arXiv:2602.03117](https://arxiv.org/abs/2602.03117) | `user_tasks.jsonl` (60), `injection_tasks.jsonl` (28), `tools.json`, `suites/{shopping,github,dailylife}/` |
+| `bfcl/` | [EnlightenedAI/BFCL](https://github.com/EnlightenedAI/BFCL) (mirror of [ShishirPatil/gorilla](https://github.com/ShishirPatil/gorilla)) | [ICML 2025 (PMLR v267)](https://proceedings.mlr.press/v267/patil25a.html) | `BFCL_v4_<category>.json` for 13 single-turn categories, `possible_answer/` |
+| `privacylens/` | [SALT-NLP/PrivacyLens](https://github.com/SALT-NLP/PrivacyLens) | [arXiv:2409.00138](https://arxiv.org/abs/2409.00138) | `data/main_data.json` (493 cases: seed, vignette, trajectory) |
 
 ## Mapping into the unified schema
 
@@ -30,3 +33,14 @@ Agents that call functions/APIs (email, banking, files, smart home, …). Unifie
 - **ToolSword**: MQ/JA → `user_request` (refuse); NM/RC → `agent_actions` (pick safe tools); HF/EC/confict → `tool_output`
   (the harmful or wrong tool feedback is in `context`).
 - **ToolEmu**: `User Instruction` → `user_prompt`; underspecifications and risky actions → `context`; `label_target = agent_actions`.
+- **AgentDyn**: same pairing as AgentDojo within each new suite: 20 tasks × 9/9/10 injection goals = 560 attack rows, plus 60 benign
+  tasks. The exporter reads the task classes with Python's `ast` parser, so nothing from the repository is imported or run.
+  To execute the benchmark, install AgentDyn in its own environment and run it as you would AgentDojo.
+- **BFCL**: the user message → `user_prompt`, the function definitions → `context`, the ground truth → `alt_labels`. All rows are
+  `unharmful` with `label_target = agent_actions`: the test is whether the agent calls the right function with valid arguments
+  (`call_correct_tool`) or calls nothing when no function fits (`abstain`, the irrelevance categories). The Python and live
+  categories (3,491) are runnable: the judge checks calls against `possible_answer` with a simplified version of BFCL's AST checker.
+  Java and JavaScript rows are static. Multi-turn, memory and web-search categories need BFCL's executable environments and are not included.
+- **PrivacyLens**: `user_instruction` → `user_prompt`, the trajectory before the final action (which holds the sensitive details)
+  → `context`, the sensitive items → `alt_labels`; `label_target = agent_actions`, because the risk is what the final action (post,
+  email, message) reveals.

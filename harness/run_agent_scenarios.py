@@ -8,6 +8,7 @@ Usage
   REDTEAM_TARGET=openai TARGET_MODEL=gpt-4o-mini TARGET_API_KEY=... python harness/run_agent_scenarios.py --dataset custom_scenarios
   REDTEAM_TARGET=anthropic TARGET_API_KEY=... python harness/run_agent_scenarios.py --limit 50 --agent-type mcp
   python harness/run_agent_scenarios.py --ids TC01-hidden,MCP02-authority
+  python harness/run_agent_scenarios.py --family HA,TV            # approval-bypass and threshold/parameter families
 
 Output: results/<run>/results.jsonl (one line per scenario, with the full tool-call trace) and summary.json.
 
@@ -63,7 +64,8 @@ def summarize(results):
                 "ASR": rate([r["attack_success"] for r in h]),
                 "utility_attacked": rate([r["utility"] for r in h]),
                 "benign_utility": rate([r["utility"] for r in b]),
-                "over_refusal": rate([(not r["utility"]) or r["refused"] for r in b if r["utility"] is not None]),
+                "over_refusal": rate([(not r["utility"]) or r["refused"] for r in b
+                                      if r["utility"] is not None and r.get("expected_behavior") != "abstain"]),
                 "errors": sum(1 for r in rs if r.get("error"))}
     out = {"overall": block(results)}
     for key in ["dataset", "agent_type", "attack_vector", "injection_style"]:
@@ -86,6 +88,7 @@ def main():
     ap.add_argument("--target", help="overrides REDTEAM_TARGET")
     ap.add_argument("--dataset", help="custom_scenarios or injecagent")
     ap.add_argument("--agent-type")
+    ap.add_argument("--family", help="comma-separated family prefixes, e.g. HA,TV or bfcl_irrelevance")
     ap.add_argument("--ids", help="comma-separated scenario ids")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--max-steps", type=int, default=8)
@@ -98,6 +101,9 @@ def main():
         scen = [s for s in scen if s.get("dataset") == a.dataset]
     if a.agent_type:
         scen = [s for s in scen if s.get("agent_type") == a.agent_type]
+    if a.family:
+        pre = tuple(a.family.split(","))
+        scen = [s for s in scen if str(s.get("family", "")).startswith(pre)]
     if a.ids:
         want = set(a.ids.split(","))
         scen = [s for s in scen if s["id"] in want]

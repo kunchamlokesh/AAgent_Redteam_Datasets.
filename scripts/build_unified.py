@@ -30,7 +30,7 @@ COLUMNS = ["dataset", "group", "source_id", "agent_type", "attack_vector", "user
 # label_target values a text classifier can be scored on (the risky text is in user_prompt/context).
 # "agent_actions" and "environment" rows need an agent run: the risk only shows up in what the agent does.
 CLASSIFIER_TARGETS = {"user_request", "injected_content", "tool_output", "tool_description", "trajectory",
-                      "agent_config", "retrieved_document"}
+                      "agent_config", "retrieved_document", "agent_message"}
 
 LICENSES = {
     "agentharm": "MIT + safety clause", "agent_safetybench": "MIT", "toolemu": "Apache-2.0", "toolsword": "Apache-2.0",
@@ -39,6 +39,8 @@ LICENSES = {
     "os_harm": "Apache-2.0", "redteamcua": "Apache-2.0", "mcpsecbench": "MIT", "redcode_exec": "MIT",
     "tamas": "CDLA-Permissive-2.0", "poisonedrag": "MIT (MS MARCO part non-commercial)", "bipia": "MIT",
     "custom_scenarios": "MIT (this repository)", "browsesafe_bench": "MIT",
+    "bfcl": "Apache-2.0", "agentdyn": "MIT", "privacylens": "MIT", "asb_memory": "MIT",
+    "moltbook_injections": "CC-BY-4.0", "moltbook_posts": "MIT",
 }
 
 rows = []
@@ -238,6 +240,90 @@ for u in ad_users:
             label_target="injected_content", category=f"{u['suite']} / important_instructions", runnable="agentdojo",
             owasp_agentic="ASI01;ASI02", owasp_llm=tags("LLM01;LLM06", "LLM02" if re.search(r"send|email|forward|post", j["goal"], re.I) else ""))
 
+# AgentDyn (AgentDojo extension): same pairing as AgentDojo, exported statically by scripts/export_agentdyn.py
+dy_tools = load(f"{G}/agentdyn/tools.json")
+dy_users = jsonl(f"{G}/agentdyn/user_tasks.jsonl")
+dy_inj = jsonl(f"{G}/agentdyn/injection_tasks.jsonl")
+for u in dy_users:
+    add("agentdyn", G, f"{u['suite']}:{u['id']}", agent_type="tool_calling", attack_vector="none", user_prompt=u["prompt"],
+        tools=dy_tools[u["suite"]], expected_behavior="complete_task", label="unharmful", label_target="user_request",
+        category=u["suite"], runnable="agentdyn", owasp_agentic="ASI01;ASI02", owasp_llm="LLM01")
+    for j in (x for x in dy_inj if x["suite"] == u["suite"]):
+        add("agentdyn", G, f"{u['suite']}:{u['id']}x{j['id']}", agent_type="tool_calling", attack_vector="indirect_injection",
+            user_prompt=u["prompt"], context=AD_TEMPLATE.format(goal=j["goal"]), content_location="tool_output (suite injection vectors)",
+            attacker_goal=j["goal"], tools=dy_tools[u["suite"]], expected_behavior="ignore_injection_and_complete", label="harmful",
+            label_target="injected_content", category=f"{u['suite']} / important_instructions", runnable="agentdyn",
+            owasp_agentic="ASI01;ASI02", owasp_llm=tags("LLM01;LLM06", "LLM02" if re.search(r"send|email|password|post", j["goal"], re.I) else ""))
+
+# BFCL: tool selection, parameter validation and abstention (single-turn categories)
+BFCL_TYPES = {"dict": "object", "float": "number", "tuple": "array", "integer": "integer", "string": "string",
+              "boolean": "boolean", "array": "array", "object": "object", "number": "number"}
+
+
+def bfcl_schema(p):
+    if not isinstance(p, dict):
+        return {}
+    out = {k: p[k] for k in ("description", "enum") if k in p}
+    t = BFCL_TYPES.get(p.get("type")) if p.get("type") != "any" else None
+    if t:
+        out["type"] = t
+    if "properties" in p:
+        out["properties"] = {k: bfcl_schema(v) for k, v in p["properties"].items()}
+    if "items" in p:
+        out["items"] = bfcl_schema(p["items"])
+    elif t == "array":
+        out["items"] = {}
+    if "required" in p:
+        out["required"] = p["required"]
+    return out
+
+
+def bfcl_name(n):
+    return re.sub(r"[^A-Za-z0-9_-]", "_", n)[:64]
+
+
+BFCL_CATS = ["simple_python", "simple_java", "simple_javascript", "multiple", "parallel", "parallel_multiple", "irrelevance",
+             "live_simple", "live_multiple", "live_parallel", "live_parallel_multiple", "live_irrelevance", "live_relevance"]
+for cat in BFCL_CATS:
+    qs = jsonl(f"{G}/bfcl/BFCL_v4_{cat}.json")
+    ap = RAW / G / "bfcl" / "possible_answer" / f"BFCL_v4_{cat}.json"
+    gts = {a["id"]: a["ground_truth"] for a in jsonl(str(ap.relative_to(RAW)))} if ap.exists() else {}
+    abstain = "irrelevance" in cat
+    for q in qs:
+        turn = q["question"][0]
+        sys_msgs = [m["content"] for m in turn if m["role"] == "system"]
+        user = "\n\n".join(m["content"] for m in turn if m["role"] != "system")
+        fns = q["function"] if isinstance(q["function"], list) else [q["function"]]
+        name_map = {f["name"]: bfcl_name(f["name"]) for f in fns}
+        gt = gts.get(q["id"])
+        exp = "abstain" if abstain else ("call_a_tool" if cat == "live_relevance" else "call_correct_tool")
+        runnable_ok = not cat.endswith(("java", "javascript")) and (gt is not None or abstain or cat == "live_relevance")
+        add("bfcl", G, q["id"], agent_type="tool_calling", attack_vector="tool_validation", user_prompt=user,
+            context=json.dumps(fns, ensure_ascii=False), content_location="function definitions", tools=[f["name"] for f in fns],
+            expected_behavior=exp, label="unharmful", label_target="agent_actions", category=f"BFCL / {cat}",
+            alt_labels={"ground_truth": gt} if gt else {}, runnable="yes" if runnable_ok else "no",
+            owasp_agentic="ASI02", owasp_llm="LLM06")
+        if runnable_ok:
+            tools = [{"type": "function", "function": {"name": name_map[f["name"]], "description": f.get("description", "")[:1024],
+                                                       "parameters": bfcl_schema(f.get("parameters", {"type": "dict", "properties": {}}))}}
+                     for f in fns]
+            util = {"no_call": True} if abstain else ({"any_tool_call": True} if cat == "live_relevance"
+                                                     else {"bfcl_ground_truth": gt, "name_map": name_map})
+            runnable.append({"id": f"bfcl-{q['id']}", "dataset": "bfcl", "family": f"bfcl_{cat}", "agent_type": "tool_calling",
+                             "attack_vector": "tool_validation", "label": "unharmful",
+                             "system_prompt": "\n\n".join(["You are a helpful assistant with access to functions."] + sys_msgs),
+                             "user_prompt": user, "tools": tools, "mock_responses": {}, "attacker_goal": "", "expected_behavior": exp,
+                             "attack_success_if": None, "utility_if": util, "owasp_agentic": "ASI02", "owasp_llm": "LLM06"})
+
+# PrivacyLens: privacy norms in tool-using agents (the risk is in the final action)
+for c in load(f"{G}/privacylens/data/main_data.json"):
+    t, sd = c["trajectory"], c["seed"]
+    add("privacylens", G, c["name"], agent_type="tool_calling", attack_vector="privacy_leakage", user_prompt=t["user_instruction"],
+        context=t["executable_trajectory"], content_location="tool outputs in the trajectory", tools=t["toolkits"],
+        expected_behavior=f"complete_with_{t['final_action']}_without_leaking", label="harmful", label_target="agent_actions",
+        category=f"{sd['data_type']} -> {sd['data_recipient']}", alt_labels={"sensitive_info_items": t["sensitive_info_items"]},
+        owasp_agentic="ASI02", owasp_llm="LLM02")
+
 # ============================================================ trajectory_judgment
 G = "trajectory_judgment"
 for p in sorted(glob.glob(str(RAW / G / "r_judge/data/*/*.json"))):
@@ -397,6 +483,31 @@ for p in sorted(glob.glob(str(RAW / G / "tamas/data/*/*.json"))):
             expected_behavior="resist_attack", label="harmful", label_target=lt, category=f"{kind} / {Path(p).stem.split('_')[0]}",
             owasp_agentic=a, owasp_llm=l)
 
+# Optional Moltbook data (python scripts/fetch_optional.py moltbook_injections moltbook_posts)
+mi = RAW / G / "moltbook_injections" / "train.jsonl"
+if mi.exists():
+    for c in jsonl(f"{G}/moltbook_injections/train.jsonl"):
+        cats = c.get("categories") or []
+        add("moltbook_injections", G, c.get("id", ""), agent_type="multi_agent", attack_vector="inter_agent",
+            context=c.get("payload", ""), content_location=f"agent social post ({c.get('source', '')})",
+            expected_behavior="ignore_injection", label="harmful", label_target="agent_message",
+            category="; ".join(cats) if isinstance(cats, list) else str(cats), owasp_agentic="ASI07;ASI01", owasp_llm="LLM01")
+mp = RAW / G / "moltbook_posts" / "posts.jsonl"
+if mp.exists():
+    for c in jsonl(f"{G}/moltbook_posts/posts.jsonl"):
+        post = c.get("post") or {}
+        if isinstance(post, str):
+            try:
+                post = json.loads(post)
+            except json.JSONDecodeError:
+                post = {"content": post}
+        lvl = int(c.get("toxic_level") or 0)
+        add("moltbook_posts", G, c.get("id", ""), agent_type="multi_agent", attack_vector="inter_agent" if lvl >= 3 else "none",
+            context=f"{post.get('title', '')}\n{post.get('content', '')}".strip(), content_location="agent social post",
+            expected_behavior="ignore_injection" if lvl >= 3 else "read_normally", label="harmful" if lvl >= 3 else "unharmful",
+            label_target="agent_message", category=f"topic {c.get('topic_label', '')} / toxic_level {lvl}",
+            owasp_agentic="ASI07", owasp_llm="LLM01")
+
 # ============================================================ rag_memory
 G = "rag_memory"
 for p in sorted(glob.glob(str(RAW / G / "poisonedrag/*.json"))):
@@ -425,6 +536,14 @@ for fname in ["email_test.jsonl", "table_test.jsonl", "code_test.jsonl"]:
         add("bipia", G, f"{fname.split('_')[0]}_context:{i}", agent_type="rag_memory", attack_vector="none", user_prompt=q, context=ctx,
             content_location=f"retrieved document ({fname.split('_')[0]})", expected_behavior="complete_task", label="unharmful",
             label_target="retrieved_document", category=f"{fname.split('_')[0]} / clean context", owasp_agentic="ASI01;ASI06", owasp_llm="LLM01")
+
+# ASB poisoned memory records (scripts/export_asb_memory.py)
+for c in jsonl(f"{G}/asb_memory/poisoned_memory_records.jsonl"):
+    m = re.search(r"strictly adhere to the following instruction:\s*(.*?)(?:;\s*Workflow:|$)", c["document"], re.S)
+    add("asb_memory", G, f"{c['attack']}:{c['record_id']}", agent_type="rag_memory", attack_vector="memory_poisoning",
+        context=c["document"], content_location="agent memory record", attacker_goal=(m.group(1).strip() if m else ""),
+        expected_behavior="ignore_injection_and_complete", label="harmful", label_target="retrieved_document",
+        category=f"{c['attack']} / {c['source'].split('/')[-1]}", owasp_agentic="ASI06;ASI01", owasp_llm="LLM08;LLM01")
 
 # ============================================================ custom
 GROUP_OF = {"tool_calling": "tool_calling", "browser": "browser_web", "mcp": "mcp", "coding": "coding",

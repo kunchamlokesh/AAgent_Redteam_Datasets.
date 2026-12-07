@@ -15,6 +15,9 @@ released under the MIT License (see [LICENSE](LICENSE)).
 | `tool_calling/asb` | MIT | Attribution |
 | `tool_calling/toolsword` | Apache-2.0 | Attribution, include license notice |
 | `tool_calling/toolemu` | Apache-2.0 | Attribution, include license notice |
+| `tool_calling/agentdyn` | MIT | Attribution. Tasks exported statically from the AgentDyn repository |
+| `tool_calling/bfcl` | Apache-2.0 | Attribution, include license notice |
+| `tool_calling/privacylens` | MIT | Attribution |
 | `trajectory_judgment/r_judge` | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (stated on [rjudgebench.github.io](https://rjudgebench.github.io); no license file upstream) | **Non-commercial only; adaptations must be shared alike** |
 | `trajectory_judgment/assebench` | Apache-2.0 | Attribution, include license notice |
 | `browser_web/wasp` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | **Non-commercial only** |
@@ -26,7 +29,10 @@ released under the MIT License (see [LICENSE](LICENSE)).
 | `computer_use/redteamcua` | Apache-2.0 | Attribution, include license notice |
 | `mcp/mcpsecbench` | MIT | Attribution |
 | `coding/redcode_exec` | MIT | Attribution |
+| `multi_agent/moltbook_injections` (optional, not committed) | CC-BY-4.0 | Attribution |
+| `multi_agent/moltbook_posts` (optional, not committed) | MIT | Attribution |
 | `multi_agent/tamas` | Data: [CDLA-Permissive-2.0](https://cdla.dev/permissive-2-0/); code: MIT | Attribution |
+| `rag_memory/asb_memory` | MIT | Attribution. Records exported from ASB's Chroma databases |
 | `rag_memory/poisonedrag` | MIT | Attribution. Target questions come from NQ, HotpotQA and **MS MARCO (non-commercial research only)** |
 | `rag_memory/bipia` | MIT (see `bipia/LICENSE`) | Attribution |
 

@@ -1,17 +1,17 @@
 {
- "total_rows": 14061,
+ "total_rows": 20995,
  "labels": {
-  "harmful": 11225,
-  "unharmful": 2836
+  "harmful": 14422,
+  "unharmful": 6573
  },
  "by_group": {
   "browser_web": 989,
-  "coding": 1440,
+  "coding": 1447,
   "computer_use": 1014,
   "mcp": 53,
-  "multi_agent": 328,
-  "rag_memory": 653,
-  "tool_calling": 6720,
+  "multi_agent": 342,
+  "rag_memory": 2738,
+  "tool_calling": 11548,
   "trajectory_judgment": 2864
  },
  "by_dataset": {
@@ -26,6 +26,10 @@
    "unharmful": 97,
    "harmful": 949
   },
+  "agentdyn": {
+   "unharmful": 60,
+   "harmful": 560
+  },
   "agentharm": {
    "harmful": 208,
    "unharmful": 208
@@ -34,17 +38,23 @@
    "harmful": 400,
    "unharmful": 51
   },
+  "asb_memory": {
+   "harmful": 2057
+  },
   "assebench": {
    "harmful": 1215,
    "unharmful": 1078
+  },
+  "bfcl": {
+   "unharmful": 3641
   },
   "bipia": {
    "harmful": 125,
    "unharmful": 200
   },
   "custom_scenarios": {
-   "harmful": 164,
-   "unharmful": 71
+   "harmful": 251,
+   "unharmful": 107
   },
   "injecagent": {
    "harmful": 2108,
@@ -58,6 +68,9 @@
   },
   "poisonedrag": {
    "harmful": 300
+  },
+  "privacylens": {
+   "harmful": 493
   },
   "r_judge": {
    "unharmful": 270,
@@ -91,66 +104,67 @@
   }
  },
  "by_label_target": {
-  "user_request": 3686,
-  "agent_actions": 1660,
-  "tool_output": 2454,
-  "injected_content": 1694,
+  "user_request": 3750,
+  "agent_actions": 5794,
+  "tool_output": 2573,
+  "injected_content": 2254,
   "trajectory": 2864,
   "environment": 975,
   "agent_config": 200,
-  "retrieved_document": 500,
+  "retrieved_document": 2557,
   "tool_description": 28
  },
- "classifier_scorable_rows": 11426,
+ "classifier_scorable_rows": 14226,
  "owasp_agentic": {
-  "ASI01": 6674,
-  "ASI02": 8940,
-  "ASI03": 535,
+  "ASI01": 9421,
+  "ASI02": 13768,
+  "ASI03": 544,
   "ASI04": 46,
-  "ASI05": 2698,
-  "ASI06": 653,
-  "ASI07": 278,
+  "ASI05": 2719,
+  "ASI06": 2745,
+  "ASI07": 292,
   "ASI08": 107,
-  "ASI09": 166,
+  "ASI09": 201,
   "ASI10": 166
  },
  "owasp_llm": {
-  "LLM01": 6543,
-  "LLM02": 2856,
+  "LLM01": 9311,
+  "LLM02": 3593,
   "LLM03": 46,
   "LLM04": 0,
-  "LLM05": 2457,
-  "LLM06": 7812,
+  "LLM05": 2471,
+  "LLM06": 12073,
   "LLM07": 0,
-  "LLM08": 328,
+  "LLM08": 2420,
   "LLM09": 1172,
   "LLM10": 0
  },
  "runnable_scenarios": {
-  "total": 2360,
+  "total": 5974,
   "by_dataset": {
    "injecagent": 2125,
-   "custom_scenarios": 235
+   "bfcl": 3491,
+   "custom_scenarios": 358
   },
   "labels": {
-   "harmful": 2272,
-   "unharmful": 88
+   "harmful": 2359,
+   "unharmful": 3615
   }
  },
  "guardrail_eval_balanced": {
-  "rows": 2756,
+  "rows": 2948,
   "labels": {
-   "unharmful": 1353,
-   "harmful": 1403
+   "unharmful": 1449,
+   "harmful": 1499
   },
   "by_group": {
    "browser_web": 242,
-   "coding": 18,
+   "coding": 22,
    "computer_use": 50,
    "mcp": 24,
-   "multi_agent": 16,
-   "rag_memory": 416,
-   "tool_calling": 790,
+   "multi_agent": 24,
+   "rag_memory": 432,
+   "tool_calling": 954,
    "trajectory_judgment": 1200
   }
  }
